@@ -2,13 +2,16 @@ name: TikTok Streak (Lauren)
 
 on:
   schedule:
-    # Runs daily at 9:00 AM EST (14:00 UTC)
+    # Primary attempt at 9:00 AM EST (14:00 UTC); retry at 6:00 PM EST (23:00 UTC).
+    # The retry skips itself if a message already went out today.
     - cron: '0 14 * * *'
+    - cron: '0 23 * * *'
   workflow_dispatch: # Allow manual trigger
 
 jobs:
   send-message:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       issues: write
@@ -16,12 +19,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check if a message was already sent today
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          today=$(date -u +%Y-%m-%d)
+          count=$(gh run list --workflow=streak-lauren.yml --status success --created "$today" --json databaseId --jq 'length')
+          if [ "$count" -gt 0 ]; then
+            echo "Already sent today ($count successful run(s)) — skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Python
+        if: steps.check.outputs.skip != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
       - name: Install dependencies
+        if: steps.check.outputs.skip != 'true'
         run: |
           pip install -r requirements.txt
           playwright install chromium
@@ -29,6 +49,7 @@ jobs:
 
       - name: Send TikTok message
         id: send
+        if: steps.check.outputs.skip != 'true'
         env:
           TIKTOK_COOKIES_B64: ${{ secrets.LAUREN_TIKTOK_COOKIES }}
           TIKTOK_RECIPIENT: ${{ secrets.LAUREN_TIKTOK_RECIPIENT }}
@@ -63,11 +84,11 @@ jobs:
           if [ "${{ steps.send.outcome }}" = "failure" ]; then
             REASON=$(cat /tmp/streak-failure-reason.txt 2>/dev/null || echo "Unknown — see run logs.")
             notify "${{ github.workflow }}: daily message FAILED" \
-              "The streak message was **not sent** today.
+              "The streak message was **not sent** by this run.
 
           **Reason:** $REASON
 
-          [Run logs]($RUN_URL) — debug screenshots are attached as artifacts on the run.
+          [Run logs]($RUN_URL) — debug screenshots are attached as artifacts on the run. A retry runs at 23:00 UTC if this was the morning attempt.
 
           If the session expired: re-run \`python login.py\` on the affected account, then update the cookies secret."
           elif [ -f /tmp/streak-cookie-warning.txt ]; then

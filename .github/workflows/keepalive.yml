@@ -9,8 +9,10 @@ on:
 jobs:
   keepalive:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
+      issues: write
 
     steps:
       - uses: actions/checkout@v4
@@ -23,3 +25,15 @@ jobs:
           git add .keepalive
           git commit -m "chore: keepalive [skip ci]"
           git push
+
+      - name: Notify on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          gh issue create --title "Keepalive FAILED — scheduled workflows at risk" \
+            --body "The monthly keepalive commit failed. If this isn't fixed, GitHub will disable all scheduled workflows after 60 days of repo inactivity and the streaks will silently stop.
+
+          [Run logs]($RUN_URL)"

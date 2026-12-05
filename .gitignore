@@ -1,4 +1,5 @@
 browser_data/
+cookies.json
 venv/
 __pycache__/
 *.log

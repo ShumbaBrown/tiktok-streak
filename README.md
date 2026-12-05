@@ -77,6 +77,22 @@ TikTok sessions expire periodically (usually weeks to months). If the workflow s
 3. Close the browser — new cookies are copied to clipboard
 4. Update the `TIKTOK_COOKIES` secret with the new value
 
+### Refreshing remotely (when you're not together)
+
+The person whose session expired doesn't need to be at this computer — they
+need *their phone* to scan the QR code, and any computer with this repo:
+
+1. They clone this repo on their own machine and run `bash setup.sh`, then `python login.py`
+2. They add the clipboard value to the secret themselves — easiest if they're
+   added as a repo collaborator (Settings → Collaborators), which also means
+   they get the failure-notification emails
+
+Avoid sending the cookie value over text/chat — it's a full login to their
+account. Collaborator access (or a shared password-manager note) is safer.
+
+The workflows warn via a GitHub issue ~2 weeks before cookies expire, so plan
+the refresh when the warning lands rather than after the streak breaks.
+
 ## Changing the Schedule
 
 Edit `.github/workflows/streak.yml` and update the cron expression:
